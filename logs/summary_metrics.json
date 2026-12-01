@@ -1,0 +1,56 @@
+{
+  "total_executions": 22,
+  "execution_mode": "local_deterministic",
+  "intent_accuracy_pct": 100.0,
+  "sku_accuracy_pct": 93.33,
+  "consistency_pct": 100.0,
+  "groundedness_rate_pct": 95.45,
+  "error_rate_pct": 4.55,
+  "silent_failure_count": 1,
+  "security_blocks_count": 2,
+  "budget_blocks_count": 1,
+  "pii_redactions_count": 1,
+  "anomalies_detected_ml": 3,
+  "latency_avg_ms": 131.22,
+  "latency_p50_ms": 144.84,
+  "latency_p95_ms": 190.51,
+  "latency_max_ms": 1110.53,
+  "avg_latency_by_node_ms": {
+    "firewall_entrada": 0.51,
+    "planificador": 0.04,
+    "asesor_nutricional": 215.39,
+    "auditor_salida": 0.17,
+    "guardrail_clinico": 0.86,
+    "gestor_ordenes": 0.5
+  },
+  "total_tokens": 4007,
+  "total_cost_usd": 0.000597,
+  "peak_memory_mb": 198.41,
+  "avg_cpu_percent": 3.1,
+  "hash_chain_valid": true,
+  "hash_chain_records": 22,
+  "hash_chain_tampered_line": null,
+  "tool_governance": {
+    "consultar_catalogo_nutripet": {
+      "tool_name": "consultar_catalogo_nutripet",
+      "invocations": 13,
+      "successes": 13,
+      "failures": 0,
+      "success_rate_pct": 100.0
+    },
+    "validar_seguridad_nutricional": {
+      "tool_name": "validar_seguridad_nutricional",
+      "invocations": 3,
+      "successes": 3,
+      "failures": 0,
+      "success_rate_pct": 100.0
+    },
+    "registrar_orden_compra": {
+      "tool_name": "registrar_orden_compra",
+      "invocations": 3,
+      "successes": 2,
+      "failures": 1,
+      "success_rate_pct": 66.67
+    }
+  }
+}

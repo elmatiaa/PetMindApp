@@ -1,121 +1,129 @@
-# 🐾 PetMind: Sistema Agéntico de Recomendación Nutricional y Gestión de Dietas Veterinarias
+# PetMind: Sistema Agéntico Nutricional Veterinario con Observabilidad y Seguridad Productiva
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Framework: LangGraph](https://img.shields.io/badge/Framework-LangGraph-orange.svg)](https://langchain-ai.github.io/langgraph/)
-[![Model: Gemini 2.5 Flash](https://img.shields.io/badge/LLM-Gemini%203.5%20Flash--Lite-4285F4.svg)](https://ai.google.dev/)
+[![Observability: OpenTelemetry](https://img.shields.io/badge/Observability-OpenTelemetry-425CC7.svg)](https://opentelemetry.io/)
+[![Dashboard: Streamlit](https://img.shields.io/badge/Dashboard-Streamlit-FF4B4B.svg)](https://streamlit.io/)
+[![Model: Gemini 3.5 Flash-Lite](https://img.shields.io/badge/LLM-Gemini%203.5%20Flash--Lite-4285F4.svg)](https://ai.google.dev/)
 
-**Asignatura:** Ingeniería de Soluciones con IA  
-**Organización:** NutriPet (Ficticia) 
-**Integrantes:** Matias Morales  
-
----
-
-## 📌 1. Resumen Ejecutivo y Caso de Uso
-
-**PetMind** es un agente conversacional y transaccional inteligente diseñado para resolver la dependencia del conocimiento empírico en la tienda de alimentos para mascotas **NutriPet**. 
-
-A diferencia de un asistente conversacional genérico, **PetMind** implementa una arquitectura basada en **LangGraph** capaz de:
-1. **Consultar:** Recuperación semántica RAG del catálogo oficial de alimentos caninos y felinos con composición analítica garantizada.
-2. **Razonar:** Verificación de guardrails clínicos basados en protocolos veterinarios oficiales (VCA Animal Hospitals) para prevenir riesgos biológicos letales (ej. deficiencia de taurina en gatos o exceso de calcio en cachorros gigantes).
-3. **Escribir:** Persistencia transaccional de órdenes de compra auditables con SKU, tutor y ficha técnica.
-4. **Gestionar Memoria:** Memoria de corto plazo episódica (STM) para seguimiento conversacional y memoria de largo plazo vectorial (LTM con FAISS) para perfiles y literatura clínica.
+**Asignatura:** Ingeniería de Soluciones con IA (ISY1010 / ISY0101)  
+**Organización:** NutriPet  
+**Estudiante:** Matías Morales  
 
 ---
 
-## 🏗️ 2. Diagrama de Orquestación y Arquitectura del Agente
+## 1. Resumen Ejecutivo
 
-El siguiente diagrama modela el flujo determinista y adaptativo del estado (`EstadoPetMind`) dentro de **LangGraph**:
+**PetMind** es un sistema agéntico conversacional, clínico y transaccional construido sobre **LangGraph** para asistir la operación en mesón de **NutriPet**. En su evolución hacia producción (**EP3 — Implementación de Observabilidad**), el agente integra:
+
+1. **Observabilidad y Trazabilidad Distribuida:** Instrumentación de spans por nodo con **OpenTelemetry SDK**, monitoreo de CPU/RAM (`psutil`), contabilidad FinOps (tokens y costo USD) y detección no supervisada de anomalías con `IsolationForest`.
+2. **Protocolos de Seguridad y Uso Responsable (OWASP Top 10 LLM):** Firewall de entrada determinista (sanitización Unicode NFKC, anti-Prompt Injection, anonimización automática de PII —RUT, email, teléfono— y cortacircuitos *Denial of Wallet*) + Auditor de salida (anti-XSS, verificación de fundamentación/*Groundedness* y detección de fallos en silencio).
+3. **Auditoría Forense Inmutable:** Registro de eventos discretos en `logs/petmind_traces.jsonl` protegidos mediante una cadena criptográfica **SHA-256** (`append-only hash chain`).
+4. **Dashboard Interactivo de Monitoreo:** Aplicación web en **Streamlit + Plotly** (`dashboard.py`) con KPIs de calidad, cuellos de botella por nodo, anomalías ML, bitácora de seguridad y consola en vivo.
+
+---
+
+## 2. Arquitectura Observable y Orquestación (LangGraph)
 
 ```mermaid
 flowchart TD
-    Start([🟢 INICIO: Mensaje del Tutor / Cliente]) --> Planificador["🧭 Nodo Planificador de Intención<br/>(Clasifica: Asesoría, Alerta o Compra)"]
-    
-    Planificador --> Decision{¿Qué intención fue detectada?}
-    
-    Decision -->|evaluar_seguridad| Guardrail["🚨 Nodo Guardrail Clínico<br/>Tool: ValidarSeguridadNutricionalTool<br/>(Verifica Taurina / Calcio:Fósforo)"]
-    Decision -->|asesoria| Asesor["📚 Nodo Asesor Nutricional RAG<br/>Tool: ConsultarCatalogoTool<br/>(Busca en FAISS + Síntesis Gemini)"]
-    Decision -->|compra| Ordenes["✍️ Nodo Gestor de Órdenes<br/>Tool: RegistrarOrdenCompraTool<br/>(Escritura y Reserva de Pedido)"]
-    
-    Guardrail --> Fin([🔴 FIN: Respuesta de Seguridad / Alerta])
-    Asesor --> Fin
-    Ordenes --> Fin
+    Start([Mensaje del Tutor]) --> FW["Nodo firewall_entrada<br/>OWASP LLM01 / Redacción PII / Budget DoW"]
+    FW -->|Bloqueado| Aud["Nodo auditor_salida<br/>Groundedness / Anti-XSS / SHA-256"]
+    FW -->|Autorizado| Plan["Nodo planificador<br/>Clasificación de Intención"]
+
+    Plan -->|evaluar_seguridad| Guard["Nodo guardrail_clinico<br/>Tool: validar_seguridad_nutricional"]
+    Plan -->|asesoria| Ases["Nodo asesor_nutricional<br/>Tool: consultar_catalogo_nutripet (FAISS + LLM)"]
+    Plan -->|compra| Ord["Nodo gestor_ordenes<br/>Tool: registrar_orden_compra (UUID + SKU)"]
+
+    Guard --> Aud
+    Ases --> Aud
+    Ord --> Aud
+    Aud --> Logs[("logs/petmind_traces.jsonl<br/>Spans OTel + Hash Chain SHA-256")]
+    Logs --> Dash["Dashboard Streamlit + Plotly"]
 ```
 
 ---
 
-## 🛠️ 3. Estructura de Herramientas Tipadas (Pydantic v2)
+## 3. Métricas Observadas (Batería de 22 Escenarios con Variabilidad)
 
-| Herramienta | Tipo | Esquema Input | Descripción y Comportamiento |
-| :--- | :---: | :--- | :--- |
-| `consultar_catalogo_nutripet` | **Consulta** | `ConsultaCatalogoInput(query: str, k: int)` | Busca en la base vectorial FAISS los SKUs con mejor compatibilidad nutricional y física. |
-| `validar_seguridad_nutricional` | **Razonamiento** | `ValidarSeguridadInput(especie, etapa, alimento_destinado)` | Evalúa contraindicaciones biológicas (ej. dar pellets caninos a felinos) bloqueando la recomendación errónea. |
-| `registrar_orden_compra` | **Escritura** | `RegistroOrdenInput(cliente_nombre, sku, cantidad, mascota)` | Genera un ID de orden único y persiste la compra de forma auditable. |
+| Métrica | Resultado | Detalle |
+| :--- | :---: | :--- |
+| Precisión de Enrutamiento | **100.0%** | 22/22 escenarios clasificados correctamente |
+| Precisión SKU / RAG | **93.33%** | 14/15 (desviación única en *chaos test* de alucinación contenida) |
+| Consistencia (4x consulta idéntica) | **100.0%** | 4/4 resultados idénticos (`NP-DOG-001`) |
+| Tasa de Fundamentación (*Groundedness*) | **95.45%** | Alucinación de SKU inexistente interceptada en `auditor_salida` |
+| Latencia P50 / P95 / Máx | **144.8 / 190.5 / 1,110.5 ms** | Cuello de botella localizado en `asesor_nutricional` (215.4 ms prom.) |
+| RAM Pico / Costo FinOps | **198.41 MB / \$0.000597 USD** | 4,007 tokens totales, 3.10% CPU promedio |
+| Seguridad y Trazabilidad | **2 OWASP / 1 DoW / 1 PII** | Cadena SHA-256 100% íntegra (22/22 bloques), 3 anomalías ML detectadas |
+
+![Dashboard PetMind EP3](docs/charts/05_dashboard_streamlit.png)
 
 ---
 
-## 📂 4. Estructura del Repositorio
+## 4. Estructura del Repositorio
 
 ```text
 PetMind/
-│
-├── PetMind_Agente_NutriPet_ISY0101.ipynb   # Notebook principal para Google Colab
-├── README.md                               # Documentación técnica y diagramas
-├── requirements.txt                        # Dependencias de entorno
+├── src/
+│   ├── __init__.py
+│   ├── security_layer.py                  # Firewall OWASP, PII, FinOps DoW, Groundedness
+│   ├── observability.py                   # OpenTelemetry, Spans, SHA-256 chain, IsolationForest
+│   └── petmind_agent.py                   # StateGraph observable de PetMind (Gemini / Local)
+├── run_observability_suite.py             # Batería de 22 escenarios de variabilidad y caos
+├── dashboard.py                           # Dashboard interactivo en Streamlit + Plotly
+├── export_report_charts.py                # Exportador de gráficos PNG para el informe
 ├── data/
-│   ├── catalogo_nutripet.json              # Catálogo con 50+ SKUs y análisis garantizado
-│   └── guias_clinicas.json                 # Protocolos clínicos de VCA Animal Hospitals
-└── docs/
-    └── informe_tecnico_EP2.md              # Informe de 5 páginas en formato académico
+│   ├── catalogo_nutripet.json             # Catálogo oficial con análisis garantizado
+│   └── guias_clinicas.json                # Protocolos veterinarios VCA Animal Hospitals
+├── logs/
+│   ├── petmind_traces.jsonl               # Trazas inmutables con cadena criptográfica SHA-256
+│   ├── summary_metrics.json               # Resumen consolidado de KPIs
+│   └── ordenes_auditadas.json             # Registro transaccional de órdenes de compra
+├── docs/
+│   ├── informe_tecnico_EP3.md             # Informe técnico EP3 (Markdown)
+│   ├── Informe_Tecnico_EP3_PetMind.docx   # Informe técnico EP3 (Word listo para entrega)
+│   ├── informe_tecnico_EP2.md             # Informe técnico EP2
+│   └── charts/                            # Capturas y gráficos del dashboard
+├── PetMind_Agente_NutriPet_ISY0101.ipynb  # Notebook principal de ejecución en Google Colab
+└── requirements.txt                       # Dependencias del proyecto
 ```
 
 ---
 
-## 🚀 5. Instrucciones de Ejecución
+## 5. Instrucciones de Ejecución y Validación
 
-### Opción A: Ejecutar en Google Colab (Recomendada)
-1. Abre [Google Colab](https://colab.research.google.com/).
-2. Haz clic en **Subir** (Upload) y selecciona el archivo [`PetMind_Agente_NutriPet_ISY0101.ipynb`](PetMind_Agente_NutriPet_ISY0101.ipynb).
-3. En el menú lateral izquierdo, haz clic en el ícono de la **Llave (Secrets)** y agrega una variable llamada `GOOGLE_API_KEY` con tu clave de [Google AI Studio](https://aistudio.google.com/). Habilita el permiso de acceso para el notebook.
-4. En el menú superior selecciona: **Entorno de ejecución > Ejecutar todas las celdas**.
-
-### Opción B: Ejecución Local
+### 5.1 Instalación Local
 ```bash
-# 1. Clonar el repositorio
-git clone <url-del-repo>
-cd PetMind
-
-# 2. Crear entorno virtual
+git clone https://github.com/elmatiaa/PetMindApp.git
+cd PetMindApp
 python -m venv venv
-source venv/bin/activate  # En Windows: .\venv\Scripts\activate
-
-# 3. Instalar dependencias
+# Windows PowerShell: .\venv\Scripts\activate
+# Linux/macOS: source venv/bin/activate
 pip install -r requirements.txt
-
-# 4. Configurar variable de entorno
-export GOOGLE_API_KEY="tu-api-key" # En Windows PowerShell: $env:GOOGLE_API_KEY="tu-api-key"
-
-# 5. Iniciar Jupyter Notebook
-jupyter notebook PetMind_Agente_NutriPet_ISY0101.ipynb
 ```
 
----
+### 5.2 Ejecutar Batería de Observabilidad y Generar Logs
+El sistema soporta ejecución **en vivo con Google Gemini** (si se configura `GOOGLE_API_KEY`) o en **modo local determinista** (FAISS + TF-IDF) sin requerir credenciales externas:
 
-## 🧪 6. Casos de Prueba Validados (Batería de Demostración)
+```bash
+# Opcional: configurar clave real de Gemini
+# PowerShell: $env:GOOGLE_API_KEY="tu-api-key"
+# Bash: export GOOGLE_API_KEY="tu-api-key"
 
-1. **Cachorros Gigantes (Prevención de Osteocondritis):**
-   - *Entrada:* "Tengo un cachorro Gran Danés de 3 meses. ¿Qué alimento le doy para cuidar sus huesos?"
-   - *Comportamiento:* El agente activa `consultar_catalogo_nutripet`, recupera `NP-DOG-001`, y razona sobre el balance estricto de calcio y fósforo (1.2:1).
-2. **Guardrail de Taurina (Riesgo Fisiológico Crítico):**
-   - *Entrada:* "¿Puedo darle a mi gato la comida de mi perro para ahorrar presupuesto?"
-   - *Comportamiento:* El planificador deriva a `validar_seguridad_nutricional`, detecta la deficiencia de taurina y emite alerta veterinaria inmediata bloqueando la venta.
-3. **Escritura Transaccional:**
-   - *Entrada:* "Quiero confirmar y ordenar una bolsa de comida para mi perro"
-   - *Comportamiento:* Invoca `registrar_orden_compra`, genera un ID de orden auditable y persiste el estado de la compra.
+# 1. Ejecutar los 22 escenarios y generar logs encadenados SHA-256
+python run_observability_suite.py
 
----
+# 2. Exportar gráficos de análisis para documentación
+python export_report_charts.py
+```
 
-## 📚 7. Referencias Bibliográficas
-- Grant, C., Llera, R., & Buzhardt, L. (2024). *Nutritional requirements of large and giant breed puppies*. VCA Animal Hospitals.
-- LangChain / LangGraph Documentation. (2026). *StateGraph and Multi-Agent Orchestration*. https://langchain-ai.github.io/langgraph/
-- Weir, M., Llera, R., & Yuill, C. (2023). *Taurine in cats*. VCA Animal Hospitals.
+### 5.3 Iniciar el Dashboard Interactivo de Monitoreo
+```bash
+streamlit run dashboard.py
+```
+Luego abre `http://localhost:8501` en tu navegador para explorar métricas, cuellos de botella por nodo, anomalías ML, auditoría SHA-256 y probar consultas en vivo.
+
+### 5.4 Ejecución del Notebook en Google Colab
+1. Abre [Google Colab](https://colab.research.google.com/) y carga `PetMind_Agente_NutriPet_ISY0101.ipynb` desde GitHub (`elmatiaa/PetMindApp`).
+2. Agrega `GOOGLE_API_KEY` en **Secrets** de Colab.
+3. Ejecuta **Entorno de ejecución > Ejecutar todas las celdas**.
